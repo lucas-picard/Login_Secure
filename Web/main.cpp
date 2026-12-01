@@ -27,16 +27,25 @@ int main(int, char* argv[]) {
     api.tableL();       // Ouvre (ou crée) la base mdp.db et crée la table "infos" si elle n'existe pas
     api.adds("lucas", api.hash_mdp("test").c_str(), "Admin");       
 
+
+// ---------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
     httplib::SSLServer svr("cert.pem", "key.pem");      // Crée un serveur HTTPS avec le certificat et la clé privée
     if (!svr.set_mount_point("/static", "./public")) {
         std::cerr << "Impossible de trouver le dossier public" << std::endl;
         return 1;
     }
-                                                // Les autres fichiers (key.pem, mdp.db, head.html...) ne sont plus accessibles depuis le navigateur
                                         
-
     svr.Get("/", [](const httplib::Request&, httplib::Response& res) { api.page(res); });       // Route "/" : envoie la page de connexion index.html
-    svr.Get("/head.html", [](const httplib::Request&, httplib::Response& res) {
+    svr.Get("/head.html", [](const httplib::Request& req, httplib::Response& res) {
+        // N'envoie pas la page si la session est absente ou inconnue.
+        if (!api.isAuthenticated(req)) {
+            res.status = 302;
+            res.set_header("Location", "/");
+            return;
+        }
+
         std::ifstream file("head.html");
         if (!file.is_open()) {
             res.status = 404;
@@ -48,10 +57,13 @@ int main(int, char* argv[]) {
             (std::istreambuf_iterator<char>(file)),
             std::istreambuf_iterator<char>()
         );
+        res.set_header("Cache-Control", "no-store");
         res.set_content(content, "text/html");
     });
-    svr.Get("/api/test", [](const httplib::Request&, httplib::Response& res) { api.button(res); });     // Route "/api/test" : appelée par le bouton de head.html
-    svr.Get("/api/authentification", [](const httplib::Request& req, httplib::Response& res) { api.log(req, res); });      // Route de connexion : vérifie le login et le mot de passe reçus dans l'URL
+    svr.Get("/api/test", [](const httplib::Request& req, httplib::Response& res) { api.button(req, res); });     // Route "/api/test" : appelée par le bouton de head.html
+    svr.Post("/api/authentification", [](const httplib::Request& req, httplib::Response& res) { api.log(req, res); });
+
+
 
     std::cout << "Serveur sur https://localhost:8080" << std::endl;     
     svr.listen("0.0.0.0", 8080);        // Lance le serveur sur le port 8080, accessible depuis toutes les interfaces réseau (bloque ici tant que le serveur tourne)
