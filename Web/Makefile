@@ -1,4 +1,18 @@
-# A modifié pour pouvoir etre utilisé également sur linux et ajouter des règles de compilation
+CXX = g++
+CXXFLAGS = -std=c++17 -Wall -Wextra -Wno-conversion-null
+CPPFLAGS = -I../Back
+LDLIBS = -lssl -lcrypto -lsodium -lsqlite3
 
-all:
-	g++ -std=c++17 main.cpp ../Back/*.cpp -o prog -I../Back -Wall -Wextra -Wno-conversion-null -lssl -lcrypto -lsodium -lsqlite3 -lws2_32 -lcrypt32
+ifeq ($(OS),Windows_NT)
+LDLIBS += -lws2_32 -lcrypt32
+endif
+
+SOURCES = main.cpp $(wildcard ../Back/*.cpp)
+
+all: prog
+
+prog: $(SOURCES)
+	$(CXX) $(CPPFLAGS) $(CXXFLAGS) $(SOURCES) -o $@ $(LDLIBS)
+
+clean:
+	$(RM) prog
